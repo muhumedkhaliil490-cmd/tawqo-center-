@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TAQWA CENTER — For Connecting Owners and Job Seekers</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            royal: {
+              50: '#EFF6FF',
+              100: '#DBEAFE',
+              200: '#BFDBFE',
+              500: '#2563EB',
+              600: '#1D4ED8',
+              700: '#1E40AF',
+              800: '#1E3A8A',
+              900: '#172554',
+            },
+            taqwaOrange: {
+              50: '#FFF7ED',
+              100: '#FFEDD5',
+              200: '#FED7AA',
+              400: '#FB923C',
+              500: '#F97316',
+              600: '#EA580C',
+              700: '#C2410C',
+            },
+          },
+          boxShadow: {
+            'soft-royal': '0 14px 34px -10px rgba(29, 78, 216, 0.16)',
+            'soft-orange': '0 14px 34px -10px rgba(249, 115, 22, 0.24)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- React 18 & ReactDOM 18 (with CDN fallbacks) -->
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+  <script>window.React || document.write('<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"><\/script>');</script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+  <script>window.ReactDOM || document.write('<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"><\/script>');</script>
+
+  <!-- Framer Motion UMD -->
+  <script src="https://unpkg.com/framer-motion@11.11.17/dist/framer-motion.js"></script>
+
+  <!-- Babel Standalone for JSX compilation in-browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #FFFFFF;
+      color: #0F172A;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F8FAFC;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+    const { motion, AnimatePresence, MotionConfig } = window.Motion || {
+      motion: new Proxy({}, {
+        get: (_, tag) => ({ children, ...props }) => React.createElement(tag, props, children),
+      }),
+      AnimatePresence: ({ children }) => children,
+      MotionConfig: ({ children }) => children,
+    };
+
+    // 1. MODULAR FIREBASE SERVICE ADAPTER
+    const FirebaseAdapter = {
+      status: 'Ready (Local Interactive Mode + Firebase Hook Ready)',
+      async signIn(email, password) { return { ok: true, email }; },
+      async signUp(payload) { return { ok: true, payload }; },
+      async syncCollection(collectionName, data) { return { ok: true, collectionName, count: Array.isArray(data) ? data.length : 1 }; },
+    };
+
+    // 2. WEB AUDIO API SOUND ENGINE
+    const SoundEngine = (() => {
+      let ctx = null;
+      function getContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+        return ctx;
+      }
+      function playTone(freq, duration, type = 'sine', delay = 0, gainVal = 0.08, enabled = true) {
+        if (!enabled) return;
+        try {
+          const audioCtx = getContext();
+          if (!audioCtx) return;
+          const startTime = audioCtx.currentTime + delay;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, startTime);
+          gain.gain.setValueAtTime(0.0001, startTime);
+          gain.gain.exponentialRampToValueAtTime(gainVal, startTime + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(startTime);
+          osc.stop(startTime + duration + 0.03);
+        } catch (err) {}
+      }
+      return {
+        click: (enabled) => playTone(580, 0.07, 'triangle', 0, 0.06, enabled),
+        welcome: (enabled) => {
+          if (!enabled) return;
+          playTone(440, 0.16, 'sine', 0, 0.08, true);
+          playTone(554.37, 0.16, 'sine', 0.12, 0.08, true);
+          playTone(659.25, 0.25, 'triangle', 0.24, 0.09, true);
+        },
+        applause: (enabled) => {
+          if (!enabled) return;
+          [0, 0.07, 0.14, 0.22, 0.30].forEach((offset, idx) => {
+            playTone(523.25 + idx * 55, 0.09, 'triangle', offset, 0.07, true);
+            playTone(783.99 + idx * 40, 0.07, 'sine', offset + 0.02, 0.05, true);
+          });
+          playTone(1046.5, 0.32, 'sine', 0.38, 0.09, true);
+        },
+        celebration: (enabled) => {
+          if (!enabled) return;
+          playTone(523.25, 0.14, 'triangle', 0, 0.08, true);
+          playTone(659.25, 0.14, 'triangle', 0.13, 0.08, true);
+          playTone(783.99, 0.14, 'triangle', 0.26, 0.08, true);
+          playTone(1046.5, 0.35, 'sine', 0.39, 0.1, true);
+        },
+        notify: (enabled) => {
+          if (!enabled) return;
+          playTone(660, 0.12, 'sine', 0, 0.07, true);
+          playTone(880, 0.18, 'sine', 0.12, 0.07, true);
+        },
+        logout: (enabled) => {
+          if (!enabled) return;
+          playTone(523.25, 0.14, 'sine', 0, 0.07, true);
+          playTone(392.0, 0.22, 'sine', 0.14, 0.07, true);
+        },
+      };
+    })();
+
+    // 3. LOGO & ANIMATED CHARACTERS
+    function TaqwaLogo({ size = 'md', showTagline = true, lightText = false, taglineText }) {
+      const dims = size === 'sm' ? 38 : size === 'lg' ? 68 : 48;
+      return (
+        <div className="flex items-center gap-3 select-none">
+          <svg width={dims} height={dims * 0.78} viewBox="0 0 140 108" fill="none" xmlns="http://www.w3.org/2000/svg" className="shrink-0 drop-shadow-sm">
+            <path d="M20 56C20 26 52 16 74 36L86 47" stroke="#F97316" strokeWidth="13" strokeLinecap="round" />
+            <path d="M120 56C120 26 88 16 66 36L54 47" stroke="#1D4ED8" strokeWidth="13" strokeLinecap="round" />
+            <path d="M14 70L44 50C49 47 56 48 61 52L79 65C83 68 83 74 79 77C75 80 70 80 66 77L54 69" stroke="#1D4ED8" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M126 70L96 50C91 47 84 48 79 52L62 65" stroke="#F97316" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M66 78L73 84C76 87 81 87 84 84L91 78" stroke="#1D4ED8" strokeWidth="8" strokeLinecap="round" />
+            <path d="M55 75L61 81C64 84 69 84 72 81" stroke="#F97316" strokeWidth="7.5" strokeLinecap="round" />
+          </svg>
+          <div className="leading-tight">
+            <div className={`font-black tracking-tight ${size === 'lg' ? 'text-2xl sm:text-3xl' : size === 'sm' ? 'text-base' : 'text-lg sm:text-xl'} ${lightText ? 'text-white' : 'text-royal-800'}`}>
+              TAQWA <span className="text-taqwaOrange-500">CENTER</span>
+            </div>
+            {showTagline && (
+              <div className={`font-semibold tracking-wide uppercase ${size === 'lg' ? 'text-xs' : 'text-[10px]'} ${lightText ? 'text-blue-100' : 'text-slate-500'}`}>
+                {taglineText || 'For Connecting Owners and Job Seekers'}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    function WelcomeOpenHandsCharacter({ reducedMotion = false }) {
+      const [starBeam, setStarBeam] = useState(true);
+      return (
+        <div onClick={() => setStarBeam((s) => !s)} title="Click for Star Smile ✨" className="relative flex flex-col items-center justify-center cursor-pointer select-none">
+          <motion.div animate={reducedMotion ? {} : { y: [-8, 8, -8], rotate: [0, 20, 0], scale: [1, 1.25, 1] }} transition={{ duration: 3.0, repeat: Infinity, ease: 'easeInOut' }} className="absolute -top-3 left-6 text-amber-400 drop-shadow">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L14.8 8.6L23 9.2L16.7 14.3L18.7 22.3L12 17.8L5.3 22.3L7.3 14.3L1 9.2L9.2 8.6L12 1Z" /></svg>
+          </motion.div>
+          <motion.div animate={reducedMotion ? {} : { y: [8, -8, 8], rotate: [0, -25, 0], scale: [0.95, 1.3, 0.95] }} transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut', delay: 0.3 }} className="absolute top-2 right-5 text-taqwaOrange-500 drop-shadow">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L14.8 8.6L23 9.2L16.7 14.3L18.7 22.3L12 17.8L5.3 22.3L7.3 14.3L1 9.2L9.2 8.6L12 1Z" /></svg>
+          </motion.div>
+          <svg width="200" height="175" viewBox="0 0 190 170" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="95" cy="92" r="64" fill="#EFF6FF" />
+            <motion.g style={{ originX: '64px', originY: '104px' }} animate={reducedMotion ? {} : { rotate: [0, -14, 4, -10, 0] }} transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}>
+              <path d="M65 104C44 96 28 80 22 62" stroke="#1D4ED8" strokeWidth="12" strokeLinecap="round" />
+              <circle cx="20" cy="58" r="11" fill="#F97316" />
+              <path d="M13 50L10 41M19 48L19 38M25 50L28 41" stroke="#F97316" strokeWidth="3.5" strokeLinecap="round" />
+            </motion.g>
+            <motion.g style={{ originX: '126px', originY: '104px' }} animate={reducedMotion ? {} : { rotate: [0, 14, -4, 10, 0] }} transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut', delay: 0.25 }}>
+              <path d="M125 104C146 96 162 80 168 62" stroke="#1D4ED8" strokeWidth="12" strokeLinecap="round" />
+              <circle cx="170" cy="58" r="11" fill="#F97316" />
+              <path d="M163 50L160 41M169 48L169 38M175 50L178 41" stroke="#F97316" strokeWidth="3.5" strokeLinecap="round" />
+            </motion.g>
+            <path d="M64 102H126L134 152H56L64 102Z" fill="#1D4ED8" />
+            <path d="M88 102L95 124L102 102" fill="#F97316" />
+            <circle cx="95" cy="68" r="30" fill="#FFEDD5" stroke="#1D4ED8" strokeWidth="3.5" />
+            <path d="M67 60C70 40 120 40 123 60C112 52 78 52 67 60Z" fill="#1E40AF" />
+            {starBeam ? (
+              <>
+                <path d="M84 61L85.7 65.4L90.4 65.7L86.8 68.7L87.9 73.3L84 70.7L80.1 73.3L81.2 68.7L77.6 65.7L82.3 65.4L84 61Z" fill="#F59E0B" stroke="#EA580C" strokeWidth="0.9" />
+                <path d="M106 61L107.7 65.4L112.4 65.7L108.8 68.7L109.9 73.3L106 70.7L102.1 73.3L103.2 68.7L99.6 65.7L104.3 65.4L106 61Z" fill="#F59E0B" stroke="#EA580C" strokeWidth="0.9" />
+              </>
+            ) : (
+              <>
+                <circle cx="84" cy="68" r="4" fill="#0F172A" />
+                <circle cx="106" cy="68" r="4" fill="#0F172A" />
+              </>
+            )}
+            <path d="M82 78C86 88 104 88 108 78Z" fill="#F97316" stroke="#EA580C" strokeWidth="2.2" strokeLinejoin="round" />
+            <path d="M87 82C91 85 99 85 103 82" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="75" cy="76" r="4.8" fill="#F97316" fillOpacity="0.4" />
+            <circle cx="115" cy="76" r="4.8" fill="#F97316" fillOpacity="0.4" />
+          </svg>
+          <button type="button" onClick={(e) => { e.stopPropagation(); setStarBeam((s) => !s); }} className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-100 hover:bg-amber-200 border border-amber-300 text-xs font-extrabold text-amber-900 shadow-sm transition">
+            <span>✨</span><span>Let's Star Smile!</span><span>✨</span>
+          </button>
+        </div>
+      );
+    }
+
+    function AuthMascotCharacter({ mood = 'idle', emailPreview = '', reducedMotion = false }) {
+      const lookOffsetX = useMemo(() => {
+        if (!emailPreview) return 0;
+        const ratio = Math.min(1, emailPreview.length / 26);
+        return (ratio - 0.5) * 8;
+      }, [emailPreview]);
+      const isCoveringEyes = mood === 'coveringEyes' || mood === 'passwordVisible';
+      return (
+        <motion.div
+          animate={reducedMotion ? {} : mood === 'success' ? { y: [0, -10, 0], scale: [1, 1.05, 1] } : mood === 'invalidEmail' || mood === 'wrongPassword' ? { x: [-4, 4, -4, 4, 0] } : { y: [0, -4, 0] }}
+          transition={{ duration: 2.2, repeat: Infinity }}
+          className="flex flex-col items-center"
+        >
+          <svg width="150" height="135" viewBox="0 0 160 145" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="80" cy="76" r="54" fill="#EFF6FF" />
+            <path d="M52 104H108L115 138H45L52 104Z" fill="#1D4ED8" />
+            <circle cx="80" cy="118" r="6" fill="#F97316" />
+            <circle cx="80" cy="64" r="30" fill="#FFF7ED" stroke="#1D4ED8" strokeWidth="3.5" />
+            <path d="M54 56C58 36 102 36 106 56C95 49 65 49 54 56Z" fill="#1E40AF" />
+            <g transform={`translate(${lookOffsetX}, 0)`}>
+              {mood === 'invalidEmail' || mood === 'wrongPassword' ? (
+                <>
+                  <path d="M64 60L72 68M72 60L64 68" stroke="#EA580C" strokeWidth="3" strokeLinecap="round" />
+                  <path d="M88 60L96 68M96 60L88 68" stroke="#EA580C" strokeWidth="3" strokeLinecap="round" />
+                </>
+              ) : (
+                <>
+                  <circle cx="69" cy="64" r="4.2" fill="#0F172A" />
+                  <circle cx="91" cy="64" r="4.2" fill="#0F172A" />
+                </>
+              )}
+            </g>
+            {mood === 'success' ? (
+              <path d="M70 75C74 84 86 84 90 75Z" fill="#F97316" />
+            ) : (
+              <path d="M72 76C76 81 84 81 88 76" stroke="#1D4ED8" strokeWidth="3" strokeLinecap="round" />
+            )}
+            <motion.g animate={isCoveringEyes ? { y: -22, opacity: 1 } : { y: 24, opacity: 0.9 }} transition={{ type: 'spring', stiffness: 260, damping: 20 }}>
+              <circle cx="66" cy="84" r="11" fill="#F97316" stroke="#FFFFFF" strokeWidth="2" />
+              <circle cx="94" cy="84" r="11" fill="#F97316" stroke="#FFFFFF" strokeWidth="2" />
+            </motion.g>
+          </svg>
+        </motion.div>
+      );
+    }
+
+    // 4. INITIAL DATA & TRANSLATIONS
+    const INITIAL_CATEGORIES = [
+      'Information Technology', 'Graphic Design', 'Video Editing', 'Engineering', 'Healthcare',
+      'Education', 'Accounting', 'Administration', 'Construction', 'Marketing',
+      'Sales', 'Transportation', 'Remote Work', 'Customer Service', 'Other Jobs',
+    ];
+
+    const INITIAL_FREE_JOBS = [
+      { id: 'free-1', title: 'Junior Frontend & UI Support Assistant', company: 'Horn Digital Solutions', location: 'Addis Ababa', category: 'Information Technology', employmentType: 'Full-Time', salary: '$420 / month', deadline: '2026-12-30', contact: 'hr@horndigital.example.com', skills: ['HTML/CSS', 'JavaScript', 'Responsive UI', 'Git'], description: 'Assist our web engineering team in building clean, mobile-friendly interfaces and testing user flows.', postedBy: 'employer@taqwa.example', isMine: true, tier: 'FREE' },
+      { id: 'free-2', title: 'School Mathematics & Science Tutor', company: 'Al-Fajr Academy', location: 'Jigjiga', category: 'Education', employmentType: 'Part-Time', salary: '$310 / month', deadline: '2026-12-27', contact: 'admissions@alfajracademy.example.com', skills: ['Curriculum Planning', 'Mentoring', 'Classroom Communication'], description: 'Provide after-school academic coaching and exam preparation for secondary students.', postedBy: 'admin@taqwa.example', isMine: false, tier: 'FREE' },
+      { id: 'free-3', title: 'Delivery & Fleet Dispatch Coordinator', company: 'Blue Nile Logistics', location: 'Dire Dawa', category: 'Transportation', employmentType: 'Full-Time', salary: '$380 / month', deadline: '2027-01-05', contact: 'dispatch@bluenilelogistics.example.com', skills: ['Route Planning', 'Dispatch Logs', 'Customer Coordination'], description: 'Coordinate daily local deliveries and track driver check-ins.', postedBy: 'admin@taqwa.example', isMine: false, tier: 'FREE' },
+      { id: 'free-4', title: 'Remote Customer Support Specialist', company: 'Taqwa Partner Desk', location: 'Remote', category: 'Customer Service', employmentType: 'Remote', salary: '$360 / month', deadline: '2027-01-10', contact: 'support@taqwapartner.example.com', skills: ['Empathy', 'Ticketing Tools', 'Bilingual Writing'], description: 'Respond to customer inquiries via chat and email and resolve account questions.', postedBy: 'employer@taqwa.example', isMine: true, tier: 'FREE' },
+    ];
+
+    const INITIAL_VIP_JOBS = [
+      { id: 'vip-1', title: 'Senior Full-Stack & Cloud Architect', company: 'AfarTech Enterprise', location: 'Addis Ababa', category: 'Information Technology', employmentType: 'Full-Time', salary: '$1,650 – $2,200 / month', experience: '4+ years production engineering', qualifications: 'B.Sc. in Computer Science or equivalent portfolio', deadline: '2027-01-15', contact: 'vip-hiring@afartech.example.com', skills: ['React', 'Node.js', 'PostgreSQL', 'Cloud Security'], description: 'Lead core platform architecture and mentor junior engineers.', postedBy: 'employer@taqwa.example', isMine: true, tier: 'VIP' },
+      { id: 'vip-2', title: 'Corporate Finance & Audit Manager', company: 'Crescent Commercial Group', location: 'Hawassa', category: 'Accounting', employmentType: 'Full-Time', salary: '$1,350 – $1,800 / month', experience: '5+ years financial reporting & auditing', qualifications: 'ACCA / CPA / Accounting Degree required', deadline: '2027-01-12', contact: 'careers@crescentgroup.example.com', skills: ['IFRS', 'Financial Forecasting', 'Internal Audit', 'Excel'], description: 'Oversee multi-branch financial statements and tax compliance.', postedBy: 'admin@taqwa.example', isMine: false, tier: 'VIP' },
+      { id: 'vip-3', title: 'Lead Commercial Video Editor & Motion Designer', company: 'Somaliland & Horn Media Studio', location: 'Remote', category: 'Video Editing', employmentType: 'Contract / Full-Time', salary: '$950 – $1,300 / month', experience: '3+ years commercial editing', qualifications: 'Strong showreel with Premiere Pro, After Effects, or DaVinci Resolve', deadline: '2027-01-20', contact: 'studio@hornmedia.example.com', skills: ['Premiere Pro', 'After Effects', 'Motion Graphics', 'Sound Design'], description: 'Produce high-impact brand documentaries and promotional campaigns.', postedBy: 'employer@taqwa.example', isMine: true, tier: 'VIP' },
+    ];
+
+    const INITIAL_PAYMENTS = [
+      { id: 'PAY-1001', userEmail: 'seeker@taqwa.example', userName: 'Amina Hassan', role: 'JOB_SEEKER', plan: 'Job Seeker VIP', amount: 2, method: 'E-Birr', reference: 'EB-8849201', receiptName: 'ebirr_receipt_amina.png', status: 'APPROVED', submittedAt: '2026-12-01', activatedDays: 30, expiresAt: '2026-12-31' },
+      { id: 'PAY-1002', userEmail: 'employer@taqwa.example', userName: 'Abdirahman Farah', role: 'EMPLOYER', plan: 'Employer VIP', amount: 1, method: 'Commercial Bank of Ethiopia (CBE)', reference: 'FT263409182', receiptName: 'cbe_transfer_abdirahman.pdf', status: 'APPROVED', submittedAt: '2026-12-05', activatedDays: 30, expiresAt: '2027-01-04' },
+      { id: 'PAY-1003', userEmail: 'yusuf.ali@taqwa.example', userName: 'Yusuf Ali', role: 'JOB_SEEKER', plan: 'Job Seeker VIP', amount: 2, method: 'E-Birr', reference: 'EB-9910234', receiptName: 'ebirr_yusuf.jpg', status: 'PENDING', submittedAt: '2026-12-14', activatedDays: 30, expiresAt: null },
+    ];
+
+    const INITIAL_APPLICATIONS = [
+      { id: 'APP-201', jobId: 'free-1', jobTitle: 'Junior Frontend & UI Support Assistant', jobTier: 'FREE', applicantName: 'Amina Hassan', applicantEmail: 'seeker@taqwa.example', note: 'Experienced with Tailwind CSS and React components.', status: 'Shortlisted', date: '2026-12-12' },
+      { id: 'APP-202', jobId: 'vip-1', jobTitle: 'Senior Full-Stack & Cloud Architect', jobTier: 'VIP', applicantName: 'Dawit Bekele', applicantEmail: 'dawit.b@example.com', note: '6 years building distributed web services.', status: 'Hired', date: '2026-12-10' },
+    ];
+
+    const INITIAL_USERS = [
+      { id: 'USR-1', name: 'Amina Hassan', email: 'seeker@taqwa.example', role: 'JOB_SEEKER', vipActive: true, vipExpiry: '2026-12-31', status: 'Active' },
+      { id: 'USR-2', name: 'Abdirahman Farah', email: 'employer@taqwa.example', role: 'EMPLOYER', vipActive: true, vipExpiry: '2027-01-04', status: 'Active' },
+      { id: 'USR-3', name: 'Yusuf Ali', email: 'yusuf.ali@taqwa.example', role: 'JOB_SEEKER', vipActive: false, vipExpiry: null, status: 'Active' },
+      { id: 'USR-4', name: 'Khaliil Muhumed Abdulahi', email: 'admin@taqwa.example', role: 'ADMIN', vipActive: true, vipExpiry: '2027-12-31', status: 'Active' },
+    ];
+
+    const INITIAL_COMMISSIONS = [
+      { id: 'AGR-1', agreementType: 'Standard', fee: 6, party: 'Horn Digital Solutions', status: 'Settled', date: '2026-12-11' },
+      { id: 'AGR-2', agreementType: 'Premium', fee: 10, party: 'AfarTech Enterprise', status: 'Settled', date: '2026-12-13' },
+    ];
+
+    const FAQS = [
+      { q: 'Are Free Jobs really $0 with no hidden membership required?', a: 'Yes! Browsing, searching, saving, messaging employers, and applying to FREE JOBS cost $0.' },
+      { q: 'How do Job Seeker VIP ($2/month) and Employer VIP ($1/month) work?', a: 'Job Seeker VIP ($2/mo) unlocks VIP applications; Employer VIP ($1/mo) unlocks VIP job posting for 30 days per approval.' },
+      { q: 'What payment methods are supported?', a: 'Commercial Bank of Ethiopia (CBE) and E-Birr (0915049444). Submit your reference for Admin approval.' },
+    ];
+
+    const TESTIMONIALS = [
+      { name: 'Amina Hassan', role: 'Job Seeker • VIP Member', quote: 'TAQWA CENTER helped me track applications clearly and connect directly with trusted employers.' },
+      { name: 'Abdirahman Farah', role: 'Business Owner • Employer', quote: 'Posting free jobs and VIP roles in one organized place saved our team hours of screening.' },
+    ];
+
+    const TRANSLATIONS = {
+      en: {
+        langName: 'English', tagline: 'For Connecting Owners and Job Seekers', freeBanner: 'Free Jobs: $0 Forever',
+        navHome: 'Home', navFree: 'Free Jobs ($0)', navVip: 'VIP Jobs', navPost: 'Post a Job', navDashboard: 'Dashboard', navAdmin: 'Admin Panel',
+        signInJoin: 'Sign In / Join', logout: 'Logout', welcomeTitle: 'Welcome to',
+        welcomeSub: 'Connecting business owners and skilled job seekers with transparent $0 Free Jobs and exclusive VIP Opportunities.',
+        btnExploreFree: 'Explore Free Jobs ($0)', btnDiscoverVip: 'Discover VIP Jobs', btnSignInAccount: 'Sign In / Create Account', enterHome: 'Enter Homepage →',
+        heroBadge: 'Official Marketplace • Owners & Job Seekers Connected', heroHeading1: 'Connecting', heroOwners: 'Business Owners', heroAnd: 'and', heroSeekers: 'Job Seekers', heroTrust: 'with Trust.',
+        heroSub: 'Browse and apply to Free Jobs ($0) immediately with zero fees, or unlock exclusive high-priority roles through transparent VIP memberships.',
+        ctaFree: 'Browse Free Jobs ($0) →', ctaVip: 'Explore VIP Jobs ★', ctaPost: 'Post a Job', categoriesTitle: 'Browse Jobs by Category',
+        freeHubTitle: 'Free Jobs Marketplace', vipHubTitle: 'TAQWA VIP Jobs Hub', postHubTitle: 'Publish a Job Opportunity', dashboardTitle: 'Member Dashboard', adminTitle: 'TAQWA CENTER Control Panel',
+      },
+      am: {
+        langName: 'አማርኛ', tagline: 'ባለንብረቶችን እና ሥራ ፈላጊዎችን ለማገናኘት', freeBanner: 'ነፃ ሥራዎች: $0 ሁልጊዜ',
+        navHome: 'መነሻ', navFree: 'ነፃ ሥራዎች ($0)', navVip: 'VIP ሥራዎች', navPost: 'ሥራ ይለጥፉ', navDashboard: 'ዳሽቦርድ', navAdmin: 'አስተዳዳሪ',
+        signInJoin: 'ይግቡ / ይመዝገቡ', logout: 'ውጣ', welcomeTitle: 'እንኳን በደህና መጡ ወደ',
+        welcomeSub: 'የንግድ ባለቤቶችን እና ባለሙያ ሥራ ፈላጊዎችን በግልጽ $0 ነፃ ሥራዎች እና ልዩ VIP ዕድሎች እናገናኛለን።',
+        btnExploreFree: 'ነፃ ሥራዎችን ይመልከቱ ($0)', btnDiscoverVip: 'VIP ሥራዎችን ያግኙ', btnSignInAccount: 'ይግቡ / መለያ ይፍጠሩ', enterHome: 'ወደ መነሻ ገጽ ይግቡ →',
+        heroBadge: 'ይፋዊ የሥራ ገበያ • ባለቤቶች እና ሥራ ፈላጊዎች ተገናኝተዋል', heroHeading1: 'የንግድ', heroOwners: 'ባለቤቶችን', heroAnd: 'እና', heroSeekers: 'ሥራ ፈላጊዎችን', heroTrust: 'በታማኝነት እናገናኛለን።',
+        heroSub: 'ያለ ምንም ክፍያ ወዲያውኑ ነፃ ሥራዎችን ($0) ይፈልጉ እና ያመልክቱ፣ ወይም ግልጽ በሆነው VIP አባልነታችን ልዩ የሥራ ዕድሎችን ያግኙ።',
+        ctaFree: 'ነፃ ሥራዎችን ይመልከቱ ($0) →', ctaVip: 'VIP ሥራዎችን ያስሱ ★', ctaPost: 'ሥራ ይለጥፉ', categoriesTitle: 'ሥራዎችን በዘርፍ ይፈልጉ',
+        freeHubTitle: 'የነፃ ሥራዎች ገበያ', vipHubTitle: 'የTAQWA VIP ሥራዎች ማዕከል', postHubTitle: 'የሥራ ዕድል ያትሙ', dashboardTitle: 'የአባላት ዳሽቦርድ', adminTitle: 'የTAQWA CENTER መቆጣጠሪያ ፓነል',
+      },
+      so: {
+        langName: 'Soomaali', tagline: 'Isku Xidhka Milkiilayaasha iyo Shaqo Doonka', freeBanner: 'Shaqooyinka Bilaashka ah: $0 Weligaa',
+        navHome: 'Bogga Hore', navFree: 'Shaqo Bilaash ah ($0)', navVip: 'Shaqooyinka VIP', navPost: 'Soo Dhig Shaqo', navDashboard: 'Xogtaada', navAdmin: 'Maamulka',
+        signInJoin: 'Gal / Is-diiwaangeli', logout: 'Ka Bax', welcomeTitle: 'Ku Soo Dhawoow',
+        welcomeSub: 'Waxaan isku xidhnaa milkiilayaasha ganacsiga iyo shaqo doonka xirfadda leh iyadoo loo marayo shaqooyin $0 bilaash ah iyo fursado VIP ah.',
+        btnExploreFree: 'Daalaco Shaqooyin Bilaash ah ($0)', btnDiscoverVip: 'Sahami Shaqooyinka VIP', btnSignInAccount: 'Gal / Samayso Akoon', enterHome: 'Gal Bogga Hore →',
+        heroBadge: 'Suuqa Rasmiga ah • Milkiilayaasha iyo Shaqo Doonka oo Isku Xidhan', heroHeading1: 'Isku Xidhka', heroOwners: 'Milkiilayaasha Ganacsiga', heroAnd: 'iyo', heroSeekers: 'Shaqo Doonka', heroTrust: 'si Kalsooni leh.',
+        heroSub: 'Baadh oo codso Shaqooyinka Bilaashka ah ($0) isla markiiba adigoon wax lacag ah bixin, ama fur fursado VIP ah oo heer sare ah.',
+        ctaFree: 'Daalaco Shaqooyin Bilaash ah ($0) →', ctaVip: 'Sahami Shaqooyinka VIP ★', ctaPost: 'Soo Dhig Shaqo', categoriesTitle: 'U Baadh Shaqooyinka Qayb Qayb',
+        freeHubTitle: 'Suuqa Shaqooyinka Bilaashka ah', vipHubTitle: 'Xarunta Shaqooyinka VIP ee TAQWA', postHubTitle: 'Soo Bandhig Fursad Shaqo', dashboardTitle: 'Xogta Xubinta', adminTitle: 'Qaybta Maamulka TAQWA CENTER',
+      },
+    };
+
+    // 5. MAIN APPLICATION
+    function TaqwaCenterApp() {
+      const [activePage, setActivePage] = useState('home');
+      const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+      const [lang, setLang] = useState('en');
+      const t = TRANSLATIONS[lang] || TRANSLATIONS.en;
+
+      const [soundEnabled, setSoundEnabled] = useState(true);
+      const [reducedMotion, setReducedMotion] = useState(false);
+      const [showWelcomeScreen, setShowWelcomeScreen] = useState(true);
+
+      const [currentUser, setCurrentUser] = useState({
+        name: 'Guest Visitor', email: '', role: 'GUEST', loggedIn: false,
+        vipJobSeekerActive: false, vipEmployerActive: false, vipExpiryDate: null,
+      });
+
+      const [authModalOpen, setAuthModalOpen] = useState(false);
+      const [authMode, setAuthMode] = useState('login');
+      const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+
+      const [categories, setCategories] = useState(INITIAL_CATEGORIES);
+      const [freeJobs, setFreeJobs] = useState(INITIAL_FREE_JOBS);
+      const [vipJobs, setVipJobs] = useState(INITIAL_VIP_JOBS);
+      const [savedJobIds, setSavedJobIds] = useState(['free-1']);
+      const [applications, setApplications] = useState(INITIAL_APPLICATIONS);
+      const [payments, setPayments] = useState(INITIAL_PAYMENTS);
+      const [users, setUsers] = useState(INITIAL_USERS);
+      const [commissions] = useState(INITIAL_COMMISSIONS);
+
+      const [pricing, setPricing] = useState({
+        jobSeekerVip: 2, employerVip: 1, standardCommission: 6, premiumCommission: 10,
+        eBirrNumber: '0915049444', cbeAccount: '1000482910457 (TAQWA CENTER)',
+      });
+
+      const [toast, setToast] = useState(null);
+      const showToast = (message) => setToast({ message, id: Date.now() });
+      useEffect(() => {
+        if (!toast) return;
+        const timer = setTimeout(() => setToast(null), 3500);
+        return () => clearTimeout(timer);
+      }, [toast]);
+
+      const switchLanguage = (nextLang) => {
+        SoundEngine.click(soundEnabled);
+        setLang(nextLang);
+        showToast(`Language: ${TRANSLATIONS[nextLang]?.langName || nextLang}`);
+      };
+
+      const [freeSearch, setFreeSearch] = useState('');
+      const [freeCategory, setFreeCategory] = useState('All');
+      const [selectedJob, setSelectedJob] = useState(null);
+      const [applyModalJob, setApplyModalJob] = useState(null);
+      const [applyNote, setApplyNote] = useState('');
+      const [supportModalOpen, setSupportModalOpen] = useState(false);
+      const [supportSubject, setSupportSubject] = useState('General Inquiry / Support');
+      const [supportBody, setSupportBody] = useState('');
+      const [managerPhotoUrl, setManagerPhotoUrl] = useState('');
+      const [directMessages, setDirectMessages] = useState([
+        {
+          id: 'MSG-1', jobTitle: 'Junior Frontend & UI Support Assistant', sender: 'Amina Hassan', senderEmail: 'seeker@taqwa.example',
+          text: 'Hello! Is this role open to candidates available to start next week?', time: '10:15 AM',
+          replies: [{ id: 'REP-1', author: 'Khaliil Muhumed Abdulahi (Manager)', text: 'Wa alaikum assalam Amina! Yes, the employer is reviewing candidates now.', time: '10:22 AM' }],
+        },
+      ]);
+      const [replyDrafts, setReplyDrafts] = useState({});
+      const [vipPaymentModal, setVipPaymentModal] = useState({ open: false, planType: 'JOB_SEEKER' });
+      const [paymentForm, setPaymentForm] = useState({ method: 'E-Birr', reference: '', receiptName: 'receipt.png' });
+      const [postForm, setPostForm] = useState({ tier: 'FREE', title: '', company: '', category: 'Information Technology', location: 'Addis Ababa', employmentType: 'Full-Time', salary: '', deadline: '2027-01-20', contact: '', skills: '', description: '' });
+      const [dashboardTab, setDashboardTab] = useState('overview');
+      const [adminTab, setAdminTab] = useState('messages');
+      const [authForm, setAuthForm] = useState({ name: '', email: '', password: '', role: 'JOB_SEEKER' });
+      const [focusedField, setFocusedField] = useState('');
+      const [showPassword, setShowPassword] = useState(false);
+
+      const authMascotMood = useMemo(() => {
+        if (focusedField === 'password' && showPassword) return 'passwordVisible';
+        if (focusedField === 'password') return 'coveringEyes';
+        return 'idle';
+      }, [focusedField, showPassword]);
+
+      const filteredFreeJobs = useMemo(() => {
+        return freeJobs.filter((j) => {
+          const q = freeSearch.trim().toLowerCase();
+          return (!q || j.title.toLowerCase().includes(q) || j.company.toLowerCase().includes(q)) && (freeCategory === 'All' || j.category === freeCategory);
+        });
+      }, [freeJobs, freeSearch, freeCategory]);
+
+      const navigateTo = (pageId) => {
+        SoundEngine.click(soundEnabled);
+        setActivePage(pageId);
+        setMobileMenuOpen(false);
+        window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+      };
+
+      const handleReplyToMessage = (messageId) => {
+        const draft = (replyDrafts[messageId] || '').trim();
+        if (!draft) return;
+        setDirectMessages((prev) => prev.map((m) => m.id === messageId ? { ...m, replies: [...(m.replies || []), { id: `REP-${Date.now()}`, author: currentUser.loggedIn ? `${currentUser.name} (Manager)` : 'Khaliil Muhumed Abdulahi (Manager)', text: draft, time: 'Just now' }] } : m));
+        setReplyDrafts((prev) => ({ ...prev, [messageId]: '' }));
+        SoundEngine.celebration(soundEnabled);
+        showToast('Reply sent to user!');
+      };
+
+      const handleManagerPhotoUpload = (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        setManagerPhotoUrl(URL.createObjectURL(file));
+        SoundEngine.celebration(soundEnabled);
+        showToast('Manager office photo updated!');
+      };
+
+      return (
+        <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
+          <div className="min-h-screen flex flex-col bg-white text-slate-900">
+            {/* WELCOME OVERLAY WITH STAR SMILE & LET'S START */}
+            <AnimatePresence>
+              {showWelcomeScreen && (
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 bg-gradient-to-br from-royal-50 via-white to-taqwaOrange-50 flex items-center justify-center p-4 overflow-y-auto">
+                  <div className="max-w-2xl w-full bg-white rounded-3xl shadow-2xl border border-slate-200 p-6 sm:p-10 text-center space-y-5">
+                    <WelcomeOpenHandsCharacter reducedMotion={reducedMotion} />
+                    <h1 className="text-3xl sm:text-5xl font-black text-royal-900 tracking-tight">
+                      {t.welcomeTitle} <span className="text-taqwaOrange-500">TAQWA CENTER</span>
+                    </h1>
+                    <p className="text-sm sm:text-base text-slate-600 max-w-xl mx-auto">{t.welcomeSub}</p>
+
+                    <div className="flex justify-center">
+                      <div className="inline-flex items-center gap-1 bg-slate-100 p-1.5 rounded-2xl border border-slate-200">
+                        {[{ code: 'en', label: 'English' }, { code: 'am', label: 'አማርኛ' }, { code: 'so', label: 'Soomaali' }].map((item) => (
+                          <button key={item.code} type="button" onClick={() => switchLanguage(item.code)} className={`px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition ${lang === item.code ? 'bg-royal-600 text-white shadow-sm' : 'text-slate-600 hover:text-royal-800'}`}>
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex justify-center">
+                      <button type="button" onClick={() => { SoundEngine.welcome(soundEnabled); setShowWelcomeScreen(false); }} className="px-8 py-4 rounded-2xl bg-gradient-to-r from-royal-600 via-royal-700 to-taqwaOrange-500 text-white font-black text-base sm:text-lg shadow-xl transition hover:scale-[1.02]">
+                        ✨ Let's Start →
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                      <button onClick={() => { SoundEngine.welcome(soundEnabled); setShowWelcomeScreen(false); navigateTo('free-jobs'); }} className="p-4 rounded-2xl bg-royal-600 text-white font-extrabold text-sm">{t.btnExploreFree}</button>
+                      <button onClick={() => { SoundEngine.welcome(soundEnabled); setShowWelcomeScreen(false); navigateTo('vip-jobs'); }} className="p-4 rounded-2xl bg-taqwaOrange-500 text-white font-extrabold text-sm">{t.btnDiscoverVip}</button>
+                      <button onClick={() => { SoundEngine.click(soundEnabled); setShowWelcomeScreen(false); setAuthModalOpen(true); }} className="p-4 rounded-2xl bg-slate-100 text-royal-900 font-extrabold text-sm">{t.btnSignInAccount}</button>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* BLUE HEADER WITH WHITE BOLD TEXT */}
+            <header className="sticky top-0 z-40 bg-royal-700 text-white shadow-lg border-b border-royal-800">
+              <div className="bg-royal-900 text-white text-xs py-1.5 px-4 border-b border-royal-800">
+                <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-extrabold text-white"><span className="w-2 h-2 rounded-full bg-emerald-400"></span>{t.freeBanner}</span>
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setSupportModalOpen(true)} className="px-2.5 py-0.5 rounded-lg bg-taqwaOrange-500 hover:bg-taqwaOrange-600 text-white text-[11px] font-extrabold">✉ Message Manager</button>
+                    <div className="inline-flex items-center bg-royal-800 border border-royal-600 rounded-lg p-0.5">
+                      {[{ code: 'en', label: 'EN' }, { code: 'am', label: 'አማርኛ' }, { code: 'so', label: 'SO' }].map((item) => (
+                        <button key={item.code} type="button" onClick={() => switchLanguage(item.code)} className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold ${lang === item.code ? 'bg-taqwaOrange-500 text-white' : 'text-white hover:bg-royal-700'}`}>{item.label}</button>
+                      ))}
+                    </div>
+                    <button onClick={() => setSoundEnabled((v) => !v)} className="text-white font-bold">{soundEnabled ? '🔊' : '🔇'}</button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+                <button onClick={() => navigateTo('home')} className="text-left"><TaqwaLogo size="md" lightText={true} taglineText={t.tagline} /></button>
+                <nav className="hidden lg:flex items-center gap-1.5">
+                  {[
+                    { id: 'home', label: t.navHome }, { id: 'free-jobs', label: t.navFree }, { id: 'vip-jobs', label: t.navVip, vip: true },
+                    { id: 'post-job', label: t.navPost }, { id: 'dashboard', label: t.navDashboard }, { id: 'admin', label: `${t.navAdmin} (${directMessages.length})` },
+                  ].map((item) => (
+                    <button key={item.id} onClick={() => navigateTo(item.id)} className={`px-3.5 py-2 rounded-xl text-sm font-extrabold text-white transition ${activePage === item.id ? (item.vip ? 'bg-taqwaOrange-500' : 'bg-royal-900 ring-2 ring-white/40') : 'hover:bg-royal-600'}`}>
+                      {item.label}
+                    </button>
+                  ))}
+                </nav>
+                <div className="hidden sm:flex items-center gap-2">
+                  {currentUser.loggedIn ? (
+                    <button onClick={() => setLogoutModalOpen(true)} className="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-extrabold">{t.logout}</button>
+                  ) : (
+                    <button onClick={() => setAuthModalOpen(true)} className="px-4 py-2.5 rounded-xl bg-taqwaOrange-500 hover:bg-taqwaOrange-600 text-white text-sm font-extrabold">{t.signInJoin}</button>
+                  )}
+                </div>
+                <button onClick={() => setMobileMenuOpen((o) => !o)} className="lg:hidden p-2.5 rounded-xl bg-royal-800 text-white">☰</button>
+              </div>
+
+              {mobileMenuOpen && (
+                <div className="lg:hidden border-t border-royal-600 bg-royal-800 px-4 py-4 space-y-2">
+                  {['home', 'free-jobs', 'vip-jobs', 'post-job', 'dashboard', 'admin'].map((id) => (
+                    <button key={id} onClick={() => navigateTo(id)} className="w-full text-left px-4 py-2.5 rounded-xl font-extrabold text-sm text-white bg-royal-700">{id.toUpperCase()}</button>
+                  ))}
+                </div>
+              )}
+            </header>
+
+            <main className="flex-1">
+              {activePage === 'home' && (
+                <div>
+                  <section className="bg-gradient-to-br from-royal-50 via-white to-taqwaOrange-50 border-b border-slate-100 py-14 sm:py-20">
+                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+                      <div className="lg:col-span-7 space-y-5">
+                        <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-royal-200 text-xs font-bold text-royal-800">{t.heroBadge}</span>
+                        <h1 className="text-3xl sm:text-5xl font-black text-slate-900 leading-tight">{t.heroHeading1} <span className="text-royal-700">{t.heroOwners}</span> {t.heroAnd} <span className="text-taqwaOrange-500">{t.heroSeekers}</span> {t.heroTrust}</h1>
+                        <p className="text-base text-slate-600 max-w-2xl">{t.heroSub}</p>
+                        <div className="flex flex-wrap gap-3">
+                          <button onClick={() => navigateTo('free-jobs')} className="px-6 py-3.5 rounded-2xl bg-royal-600 text-white font-bold">{t.ctaFree}</button>
+                          <button onClick={() => navigateTo('vip-jobs')} className="px-6 py-3.5 rounded-2xl bg-taqwaOrange-500 text-white font-bold">{t.ctaVip}</button>
+                          <button onClick={() => navigateTo('post-job')} className="px-6 py-3.5 rounded-2xl bg-white text-royal-800 border border-slate-300 font-bold">{t.ctaPost}</button>
+                        </div>
+                      </div>
+                      <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-slate-200 shadow-xl space-y-4">
+                        <h2 className="text-lg font-black text-slate-900">Transparent Platform Tiers</h2>
+                        <div className="p-4 rounded-2xl bg-royal-50 border border-royal-100"><div className="flex justify-between font-extrabold text-royal-900 text-sm"><span>FREE JOBS</span><span>$0</span></div></div>
+                        <div className="p-4 rounded-2xl bg-taqwaOrange-50 border border-taqwaOrange-200"><div className="flex justify-between font-extrabold text-taqwaOrange-900 text-sm"><span>JOB SEEKER VIP</span><span>${pricing.jobSeekerVip}/mo</span></div></div>
+                        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200"><div className="flex justify-between font-extrabold text-slate-900 text-sm"><span>EMPLOYER VIP</span><span>${pricing.employerVip}/mo</span></div></div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* MANAGER'S OFFICE SECTION */}
+                  <section className="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                    <div className="bg-gradient-to-br from-royal-900 via-royal-800 to-slate-900 rounded-3xl p-6 sm:p-10 text-white shadow-2xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                      <div className="lg:col-span-5 flex flex-col items-center">
+                        <div className="relative w-full max-w-sm rounded-3xl overflow-hidden border-4 border-taqwaOrange-500 aspect-[4/3] bg-slate-950 flex items-center justify-center">
+                          {managerPhotoUrl ? <img src={managerPhotoUrl} alt="Manager Office" className="w-full h-full object-cover" /> : (
+                            <div className="text-center p-6">
+                              <div className="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-tr from-royal-600 to-taqwaOrange-500 flex items-center justify-center text-3xl font-black">KM</div>
+                              <div className="font-black mt-3">Khaliil Muhumed Abdulahi</div>
+                              <div className="text-xs text-blue-200">Founder & General Manager</div>
+                            </div>
+                          )}
+                        </div>
+                        <label className="mt-4 cursor-pointer px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-extrabold">
+                          📷 Display My Photo (k.jpg) in Office
+                          <input type="file" accept="image/*" onChange={handleManagerPhotoUpload} className="hidden" />
+                        </label>
+                      </div>
+                      <div className="lg:col-span-7 space-y-4">
+                        <span className="px-3.5 py-1 rounded-full bg-taqwaOrange-500 text-xs font-extrabold uppercase">Manager Office & Support</span>
+                        <h2 className="text-2xl sm:text-4xl font-black">Welcome to the Manager's Office — TAQWA CENTER</h2>
+                        <p className="text-sm text-blue-100">Read user messages and reply directly from the Admin Panel or send a direct message anytime.</p>
+                        <div className="flex flex-wrap gap-3">
+                          <button onClick={() => setSupportModalOpen(true)} className="px-5 py-3 rounded-2xl bg-taqwaOrange-500 text-white font-extrabold text-sm">✉ Message Manager Office</button>
+                          <button onClick={() => { setAdminTab('messages'); navigateTo('admin'); }} className="px-5 py-3 rounded-2xl bg-white text-royal-900 font-extrabold text-sm">💬 Open Inbox & Reply ({directMessages.length})</button>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              )}
+
+              {activePage === 'free-jobs' && (
+                <section className="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+                  <div className="flex flex-wrap justify-between items-center gap-4">
+                    <h1 className="text-3xl font-black text-slate-900">{t.freeHubTitle}</h1>
+                    <input value={freeSearch} onChange={(e) => setFreeSearch(e.target.value)} placeholder="Search jobs..." className="px-4 py-2 rounded-xl border border-slate-300 text-sm" />
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {filteredFreeJobs.map((job) => (
+                      <div key={job.id} className="p-6 rounded-3xl bg-white border border-slate-200 shadow-sm space-y-3">
+                        <div className="flex justify-between"><span className="px-3 py-1 rounded-full bg-royal-50 text-royal-700 text-xs font-extrabold">FREE • $0</span><span className="font-black text-emerald-700 text-sm">{job.salary}</span></div>
+                        <h3 className="text-lg font-black">{job.title}</h3>
+                        <p className="text-xs font-bold text-slate-500">{job.company} • {job.location}</p>
+                        <p className="text-sm text-slate-600">{job.description}</p>
+                        <button onClick={() => setApplyModalJob(job)} className="px-4 py-2 rounded-xl bg-royal-600 text-white text-xs font-bold">Apply Free</button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {activePage === 'vip-jobs' && (
+                <section className="py-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+                  <h1 className="text-3xl font-black text-slate-900">{t.vipHubTitle}</h1>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    {vipJobs.map((job) => (
+                      <div key={job.id} className="p-6 rounded-3xl bg-white border-2 border-taqwaOrange-200 shadow-soft-orange space-y-3">
+                        <span className="px-3 py-1 rounded-full bg-taqwaOrange-500 text-white text-xs font-black">★ VIP</span>
+                        <h3 className="text-lg font-black">{job.title}</h3>
+                        <p className="text-xs font-bold text-royal-700">{job.company} • {job.location}</p>
+                        <p className="text-sm font-black text-taqwaOrange-600">{job.salary}</p>
+                        <button onClick={() => setVipPaymentModal({ open: true, planType: 'JOB_SEEKER' })} className="w-full py-2.5 rounded-xl bg-royal-700 text-white text-xs font-bold">Unlock Seeker VIP (${pricing.jobSeekerVip}/mo)</button>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {activePage === 'post-job' && (
+                <section className="py-10 max-w-2xl mx-auto px-4">
+                  <form onSubmit={(e) => { e.preventDefault(); if (!postForm.title) return; setFreeJobs([{ ...postForm, id: `free-${Date.now()}`, skills: ['Communication'], isMine: true }, ...freeJobs]); showToast('Job posted!'); navigateTo('free-jobs'); }} className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xl space-y-4">
+                    <h1 className="text-2xl font-black">{t.postHubTitle}</h1>
+                    <input required placeholder="Job Title" value={postForm.title} onChange={(e) => setPostForm({ ...postForm, title: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                    <input required placeholder="Company Name" value={postForm.company} onChange={(e) => setPostForm({ ...postForm, company: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                    <input placeholder="Salary (e.g. $500/mo)" value={postForm.salary} onChange={(e) => setPostForm({ ...postForm, salary: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                    <textarea rows="3" required placeholder="Description" value={postForm.description} onChange={(e) => setPostForm({ ...postForm, description: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"></textarea>
+                    <button type="submit" className="w-full py-3 rounded-xl bg-royal-600 text-white font-black text-sm">Publish Free Job ($0)</button>
+                  </form>
+                </section>
+              )}
+
+              {activePage === 'dashboard' && (
+                <section className="py-10 max-w-5xl mx-auto px-4 space-y-6">
+                  <h1 className="text-3xl font-black">{t.dashboardTitle}</h1>
+                  <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-3">
+                    <h3 className="font-black">Applications ({applications.length})</h3>
+                    {applications.map((a) => (
+                      <div key={a.id} className="p-3 rounded-xl bg-slate-50 flex justify-between text-sm">
+                        <span className="font-bold">{a.jobTitle}</span>
+                        <span className="text-emerald-700 font-bold">{a.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {activePage === 'admin' && (
+                <section className="py-10 max-w-6xl mx-auto px-4 space-y-6">
+                  <h1 className="text-3xl font-black">{t.adminTitle}</h1>
+                  <div className="space-y-4">
+                    {directMessages.map((msg) => (
+                      <div key={msg.id} className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-3">
+                        <div className="flex justify-between text-xs font-bold"><span>{msg.sender} — {msg.jobTitle}</span><span className="text-slate-400">{msg.time}</span></div>
+                        <p className="text-sm bg-slate-50 p-3 rounded-xl">{msg.text}</p>
+                        {(msg.replies || []).map((r) => (
+                          <div key={r.id} className="p-3 rounded-xl bg-taqwaOrange-50 border border-taqwaOrange-200 text-xs"><strong>{r.author}:</strong> {r.text}</div>
+                        ))}
+                        <div className="flex gap-2">
+                          <input value={replyDrafts[msg.id] || ''} onChange={(e) => setReplyDrafts({ ...replyDrafts, [msg.id]: e.target.value })} placeholder="Type reply..." className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                          <button onClick={() => handleReplyToMessage(msg.id)} className="px-4 py-2 rounded-xl bg-royal-700 text-white text-xs font-extrabold">Send Reply</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </main>
+
+            {/* MODALS */}
+            {authModalOpen && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+                <div className="w-full max-w-md bg-white rounded-3xl p-6 space-y-4 relative">
+                  <button onClick={() => setAuthModalOpen(false)} className="absolute top-4 right-4 font-bold">✕</button>
+                  <AuthMascotCharacter mood={authMascotMood} emailPreview={authForm.email} reducedMotion={reducedMotion} />
+                  <h2 className="text-xl font-black text-center">Sign In to TAQWA CENTER</h2>
+                  <form onSubmit={(e) => { e.preventDefault(); setCurrentUser({ name: authForm.email.split('@')[0] || 'User', email: authForm.email, role: 'JOB_SEEKER', loggedIn: true }); setAuthModalOpen(false); showToast('Signed in!'); }} className="space-y-3">
+                    <input type="email" required onFocus={() => setFocusedField('email')} value={authForm.email} onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })} placeholder="Email" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                    <input type={showPassword ? 'text' : 'password'} required onFocus={() => setFocusedField('password')} value={authForm.password} onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })} placeholder="Password" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                    <button type="submit" className="w-full py-3 rounded-xl bg-royal-600 text-white font-black text-sm">Sign In</button>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {applyModalJob && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+                <form onSubmit={(e) => { e.preventDefault(); setApplications([{ id: `APP-${Date.now()}`, jobId: applyModalJob.id, jobTitle: applyModalJob.title, status: 'Received' }, ...applications]); setApplyModalJob(null); showToast('Application submitted!'); }} className="w-full max-w-md bg-white rounded-3xl p-6 space-y-4">
+                  <h3 className="font-black">Apply: {applyModalJob.title}</h3>
+                  <textarea rows="3" value={applyNote} onChange={(e) => setApplyNote(e.target.value)} placeholder="Short note..." className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+                  <div className="flex justify-end gap-2"><button type="button" onClick={() => setApplyModalJob(null)} className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">Cancel</button><button type="submit" className="px-4 py-2 rounded-xl bg-royal-600 text-white text-xs font-bold">Submit</button></div>
+                </form>
+              </div>
+            )}
+
+            {supportModalOpen && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+                <form onSubmit={(e) => { e.preventDefault(); setDirectMessages([{ id: `MSG-${Date.now()}`, jobTitle: supportSubject, sender: currentUser.loggedIn ? currentUser.name : 'Visitor', text: supportBody, time: 'Just now', replies: [] }, ...directMessages]); setSupportBody(''); setSupportModalOpen(false); showToast('Message sent to Manager Office!'); }} className="w-full max-w-md bg-white rounded-3xl p-6 space-y-4">
+                  <h3 className="font-black">Message Manager Office</h3>
+                  <input value={supportSubject} onChange={(e) => setSupportSubject(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                  <textarea required rows="4" value={supportBody} onChange={(e) => setSupportBody(e.target.value)} placeholder="Write your message..." className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></textarea>
+                  <div className="flex justify-end gap-2"><button type="button" onClick={() => setSupportModalOpen(false)} className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">Cancel</button><button type="submit" className="px-4 py-2 rounded-xl bg-royal-700 text-white text-xs font-bold">Send</button></div>
+                </form>
+              </div>
+            )}
+
+            {vipPaymentModal.open && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+                <form onSubmit={(e) => { e.preventDefault(); setVipPaymentModal({ open: false, planType: 'JOB_SEEKER' }); showToast('Payment reference submitted!'); }} className="w-full max-w-md bg-white rounded-3xl p-6 space-y-4">
+                  <h3 className="font-black">VIP Activation — E-Birr: {pricing.eBirrNumber}</h3>
+                  <input required placeholder="Transaction Reference ID" value={paymentForm.reference} onChange={(e) => setPaymentForm({ ...paymentForm, reference: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                  <div className="flex justify-end gap-2"><button type="button" onClick={() => setVipPaymentModal({ open: false, planType: 'JOB_SEEKER' })} className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold">Cancel</button><button type="submit" className="px-4 py-2 rounded-xl bg-taqwaOrange-500 text-white text-xs font-bold">Submit</button></div>
+                </form>
+              </div>
+            )}
+
+            {toast && (
+              <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl bg-slate-900 text-white text-xs font-bold shadow-2xl">
+                {toast.message}
+              </div>
+            )}
+
+            <footer className="bg-slate-950 text-slate-300 border-t border-slate-800 mt-16 py-8 px-4 text-center text-xs">
+              © 2026 TAQWA CENTER — E-Birr: {pricing.eBirrNumber} • Commercial Bank of Ethiopia (CBE)
+            </footer>
+          </div>
+        </MotionConfig>
+      );
+    }
+
+    const rootEl = document.getElementById('root');
+    if (window.ReactDOM && typeof window.ReactDOM.createRoot === 'function') {
+      window.ReactDOM.createRoot(rootEl).render(<TaqwaCenterApp />);
+    } else if (window.ReactDOM && typeof window.ReactDOM.render === 'function') {
+      window.ReactDOM.render(<TaqwaCenterApp />, rootEl);
+    }
+  </script>
+</body>
+</html>
